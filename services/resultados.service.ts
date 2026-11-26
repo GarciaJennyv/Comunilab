@@ -10,7 +10,14 @@ export async function listarResultadosPorOrden(ordenId: string) {
   if (error) throw error;
   return data;
 }
+export async function obtenerUrlResultado(rutaArchivo: string) {
+  const { data, error } = await supabase.storage
+    .from('resultados-pdf')
+    .createSignedUrl(rutaArchivo, 60 * 60);
 
+  if (error) throw error;
+  return data.signedUrl;
+}
 export async function subirResultadoOrden(params: {
   ordenId: string;
   archivo: File;
