@@ -12,7 +12,8 @@ import { Search, UserPlus, RefreshCw, CheckCircle2 } from 'lucide-react';
 interface PacienteItem {
   id: string;
   cedula: string;
-  codigo_paciente: string | null;
+  codigo_anonimizado?: string | null;
+  codigo_paciente?: string | null;
   nombres: string;
   apellidos: string;
   fecha_nacimiento: string | null;
@@ -81,12 +82,15 @@ export default function PacientesPage() {
         telefono: telefono.trim() || undefined,
         correo: correo.trim() || undefined,
       };
+const creado = await crearPaciente(payload);
 
-      const creado = await crearPaciente(payload);
-
-      await registrarBitacora({
-        accion: `Registro de paciente ${creado.nombres} ${creado.apellidos} (CI: ${creado.cedula})`,
-      });
+      try {
+        await registrarBitacora({
+          accion: `Registro de paciente ${creado.nombres} ${creado.apellidos} (CI: ${creado.cedula})`,
+        });
+      } catch (bitacoraErr) {
+        console.error('No se pudo registrar en bitácora:', bitacoraErr);
+      }
 
       setCedula('');
       setCodigoPaciente('');
@@ -104,6 +108,7 @@ export default function PacientesPage() {
       setErrorForm(
         err instanceof Error ? err.message : 'No se pudo registrar el paciente.'
       );
+      
     } finally {
       setGuardando(false);
     }
@@ -113,10 +118,11 @@ export default function PacientesPage() {
     const q = busqueda.trim().toLowerCase();
     if (!q) return true;
     const nombreCompleto = `${p.nombres} ${p.apellidos}`.toLowerCase();
+    const codigo = (p.codigo_anonimizado ?? p.codigo_paciente ?? '').toLowerCase();
     return (
       p.cedula.toLowerCase().includes(q) ||
       nombreCompleto.includes(q) ||
-      (p.codigo_paciente ?? '').toLowerCase().includes(q) ||
+      codigo.includes(q) ||
       (p.correo ?? '').toLowerCase().includes(q)
     );
   });
@@ -320,7 +326,7 @@ export default function PacientesPage() {
                     {p.cedula}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-600">
-                    {p.codigo_paciente ?? '—'}
+                    {p.codigo_anonimizado ?? p.codigo_paciente ?? '—'}
                   </td>
                   <td className="px-4 py-3 font-medium text-slate-900">
                     {p.nombres} {p.apellidos}

@@ -23,6 +23,8 @@ interface OrdenDetalle {
   codigo_orden: string;
   tipo_muestra: string;
   examenes_solicitados: string;
+  tipo_solicitud?: 'orden_medica' | 'particular' | string | null;
+  medico_solicitante?: string | null;
   estado: string | null;
   fecha_toma: string | null;
   fecha_limite_sla: string | null;
@@ -187,6 +189,15 @@ export default function OrdenDetallePage() {
           <h2 className="text-sm font-semibold uppercase text-slate-500">
             Muestra y Laboratorio
           </h2>
+          <p className="text-sm text-slate-700">
+  <strong>Tipo de solicitud:</strong>{' '}
+  {orden.tipo_solicitud === 'orden_medica' ? 'Orden médica' : 'Particular'}
+</p>
+{orden.tipo_solicitud === 'orden_medica' && orden.medico_solicitante && (
+  <p className="text-sm text-slate-700">
+    <strong>Médico solicitante:</strong> {orden.medico_solicitante}
+  </p>
+)}
           <p className="text-sm text-slate-700">
             <strong>Tipo de muestra:</strong> {orden.tipo_muestra}
           </p>

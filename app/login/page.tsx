@@ -10,13 +10,13 @@ import { FlaskConical, LogIn, AlertCircle } from 'lucide-react';
 const ROLES_AUTORIZADOS = [
   'admin',
   'administrador',
+  'auxiliar',
   'bioanalista',
   'laboratorista',
   'recepcion',
   'recepcionista',
   'personal_laboratorio',
 ];
-
 export default function LoginPage() {
   const router = useRouter();
 
@@ -52,17 +52,21 @@ export default function LoginPage() {
       }
 
       // Verificar que el usuario pertenezca al personal autorizado en perfiles
-      const { data: perfil, error: perfilError } = await supabase
+    const { data: perfil, error: perfilError } = await supabase
         .from('perfiles')
         .select('rol, nombres, apellidos')
         .eq('id', data.user.id)
         .maybeSingle();
 
+      if (perfilError) {
+        await supabase.auth.signOut();
+        setErrorMsg(`Error consultando perfil: ${perfilError.message}`);
+        return;
+      }
+
       const rolNormalizado = (perfil?.rol ?? '').trim().toLowerCase();
       const estaAutorizado =
-        !perfilError &&
-        Boolean(perfil) &&
-        ROLES_AUTORIZADOS.includes(rolNormalizado);
+        Boolean(perfil) && ROLES_AUTORIZADOS.includes(rolNormalizado);
 
       if (!estaAutorizado) {
         await supabase.auth.signOut();
@@ -72,21 +76,33 @@ export default function LoginPage() {
         return;
       }
 
-      await registrarBitacora({
-        usuario_identificador: data.user.email ?? data.user.id,
-        rol_usuario: perfil!.rol,
-        accion: `Inicio de sesión autorizado (${perfil!.nombres} ${perfil!.apellidos})`,
-      });
+      try {
+        await registrarBitacora({
+          usuario_identificador: data.user.email ?? data.user.id,
+          rol_usuario: perfil!.rol,
+          accion: `Inicio de sesión autorizado (${perfil!.nombres} ${perfil!.apellidos})`,
+        });
+      } catch (bitacoraErr) {
+        console.error('Error al registrar bitácora:', bitacoraErr);
+      }
 
       router.replace('/dashboard');
       router.refresh();
     } catch (err: unknown) {
       await supabase.auth.signOut();
-      setErrorMsg(
+      const detalle =
         err instanceof Error
           ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : JSON.stringify(err);
+      setErrorMsg(
+        detalle && detalle !== '{}'
+          ? `Error al iniciar sesión: ${detalle}`
           : 'Ocurrió un error inesperado al iniciar sesión.'
       );
+  
+    
     } finally {
       setCargando(false);
     }

@@ -4,9 +4,11 @@ export interface NuevaOrden {
   codigo_orden: string;
   paciente_id: string;
   medico_id?: string;
-  laboratorio_externo_id?: string;
+  laboratorio_externo_id: number | string;
   tipo_muestra: string;
   examenes_solicitados: string;
+  tipo_solicitud?: 'orden_medica' | 'particular' | string;
+  medico_solicitante?: string;
   estado?: string;
   fecha_toma?: string;
   fecha_limite_sla?: string;
@@ -21,6 +23,7 @@ export async function listarOrdenes() {
       pacientes (
         id,
         cedula,
+        codigo_anonimizado,
         nombres,
         apellidos,
         telefono,
@@ -55,9 +58,42 @@ export async function obtenerOrdenPorId(id: string) {
 }
 
 export async function crearOrden(orden: NuevaOrden) {
+  const labId = Number(orden.laboratorio_externo_id);
+  if (!labId || Number.isNaN(labId)) {
+    throw new Error('Selecciona un laboratorio externo válido.');
+  }
+
+  const tipoSolicitud =
+    orden.tipo_solicitud === 'orden_medica' ? 'orden_medica' : 'particular';
+
+  const payload: Record<string, unknown> = {
+    codigo_orden: orden.codigo_orden.trim(),
+    paciente_id: orden.paciente_id.trim(),
+    medico_id: orden.medico_id?.trim() || null,
+    laboratorio_externo_id: labId,
+    tipo_muestra: orden.tipo_muestra.trim(),
+    examenes_solicitados: orden.examenes_solicitados.trim(),
+    tipo_solicitud: tipoSolicitud,
+    medico_solicitante:
+      tipoSolicitud === 'orden_medica'
+        ? orden.medico_solicitante?.trim() || null
+        : null,
+    fecha_limite_sla: orden.fecha_limite_sla?.trim() || null,
+  };
+
+  if (orden.estado?.trim()) {
+    payload.estado = orden.estado.trim();
+  }
+  if (orden.fecha_toma?.trim()) {
+    payload.fecha_toma = orden.fecha_toma.trim();
+  }
+  if (orden.token_acceso_qr?.trim()) {
+    payload.token_acceso_qr = orden.token_acceso_qr.trim();
+  }
+
   const { data, error } = await supabase
     .from('ordenes_muestras')
-    .insert([orden])
+    .insert([payload])
     .select()
     .single();
 
