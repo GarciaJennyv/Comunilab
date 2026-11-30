@@ -32,20 +32,86 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [autorizado, setAutorizado] = useState(false);
+  const [verificando, setVerificando] = useState(true);
   const [usuarioCorreo, setUsuarioCorreo] = useState<string | null>(null);
+  const [rolUsuario, setRolUsuario] = useState<string | null>(null);
 
   useEffect(() => {
-    async function cargarUsuario() {
-      const { data } = await supabase.auth.getUser();
-      setUsuarioCorreo(data.user?.email ?? null);
+    let activo = true;
+
+    async function verificarAcceso() {
+      try {
+        setVerificando(true);
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user) {
+          if (activo) {
+            setAutorizado(false);
+            router.replace('/login');
+          }
+          return;
+        }
+
+        const { data: perfil, error } = await supabase
+          .from('perfiles')
+          .select('rol')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (!activo) return;
+
+        if (error || !perfil || !perfil.rol) {
+          await supabase.auth.signOut();
+          setAutorizado(false);
+          router.replace('/login');
+          return;
+        }
+
+        setUsuarioCorreo(user.email ?? null);
+        setRolUsuario(perfil.rol);
+        setAutorizado(true);
+      } catch {
+        if (activo) {
+          setAutorizado(false);
+          router.replace('/login');
+        }
+      } finally {
+        if (activo) setVerificando(false);
+      }
     }
-    cargarUsuario();
-  }, []);
+
+    verificarAcceso();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user && activo) {
+        setAutorizado(false);
+        router.replace('/login');
+      }
+    });
+
+    return () => {
+      activo = false;
+      subscription.unsubscribe();
+    };
+  }, [router, pathname]);
 
   async function handleCerrarSesion() {
     await supabase.auth.signOut();
-    router.push('/login');
+    router.replace('/login');
     router.refresh();
+  }
+
+  if (verificando || !autorizado) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+        Verificando credenciales del personal...
+      </div>
+    );
   }
 
   return (
@@ -53,7 +119,7 @@ export default function DashboardLayout({
       {/* Barra superior móvil */}
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
         <div className="flex items-center gap-2 font-bold">
-          <FlaskConical className="h-5 w-5 text-slate-900" />
+          <FlaskConical className="h-5 w-5 text-emerald-700" />
           <span>ComuniLab</span>
         </div>
         <button
@@ -76,12 +142,12 @@ export default function DashboardLayout({
           <div className="flex h-full flex-col justify-between p-4">
             <div className="space-y-6">
               <div className="hidden items-center gap-2.5 px-2 py-1 lg:flex">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white">
                   <FlaskConical className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="text-base font-bold leading-tight">ComuniLab</div>
-                  <div className="text-[11px] text-slate-500">Gestión Clínica</div>
+                  <div className="text-[11px] text-slate-500">Personal Autorizado</div>
                 </div>
               </div>
 
@@ -100,7 +166,7 @@ export default function DashboardLayout({
                       onClick={() => setMenuAbierto(false)}
                       className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                         activo
-                          ? 'bg-slate-900 text-white'
+                          ? 'bg-emerald-700 text-white'
                           : 'text-slate-700 hover:bg-slate-100'
                       }`}
                     >
@@ -114,8 +180,15 @@ export default function DashboardLayout({
 
             <div className="space-y-3 border-t border-slate-100 pt-4">
               {usuarioCorreo && (
-                <div className="truncate px-2 text-xs text-slate-500">
-                  {usuarioCorreo}
+                <div className="px-2 text-xs">
+                  <div className="truncate font-medium text-slate-700">
+                    {usuarioCorreo}
+                  </div>
+                  {rolUsuario && (
+                    <div className="text-[11px] uppercase text-emerald-700">
+                      {rolUsuario}
+                    </div>
+                  )}
                 </div>
               )}
               <button

@@ -1,128 +1,149 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { listarPacientes } from '@/services/pacientes.service';
-import { listarLaboratoriosExternos } from '@/services/laboratorios.service';
-import { crearOrden } from '@/services/ordenes.service';
+import { supabase } from '@/lib/supabase/client';
 import { registrarBitacora } from '@/services/bitacora.service';
-import { PlusCircle, CheckCircle2 } from 'lucide-react';
+import { FilePlus2, CheckCircle2, AlertCircle } from 'lucide-react';
+
+export type TipoSolicitud = 'orden_medica' | 'particular';
 
 interface PacienteOption {
   id: string;
-  cedula: string;
   nombres: string;
   apellidos: string;
+  cedula: string;
 }
 
 interface LaboratorioOption {
   id: string;
   nombre: string;
-  tiempo_sla_horas: number;
 }
 
 interface OrdenFormProps {
   onOrdenCreada?: () => void;
 }
 
-export function OrdenForm({ onOrdenCreada }: OrdenFormProps) {
+function generarTokenAcceso(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export default function OrdenForm({ onOrdenCreada }: OrdenFormProps) {
   const [pacientes, setPacientes] = useState<PacienteOption[]>([]);
   const [laboratorios, setLaboratorios] = useState<LaboratorioOption[]>([]);
-  const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
 
-  const [codigoOrden, setCodigoOrden] = useState('');
   const [pacienteId, setPacienteId] = useState('');
   const [laboratorioId, setLaboratorioId] = useState('');
-  const [tipoMuestra, setTipoMuestra] = useState('');
-  const [examenesSolicitados, setExamenesSolicitados] = useState('');
-  const [estado, setEstado] = useState('Pendiente');
+  const [codigoOrden, setCodigoOrden] = useState('');
+  const [tipoExamen, setTipoExamen] = useState('');
+  const [tipoSolicitud, setTipoSolicitud] = useState<TipoSolicitud>('particular');
+  const [medicoSolicitante, setMedicoSolicitante] = useState('');
+  const [observaciones, setObservaciones] = useState('');
 
   const [guardando, setGuardando] = useState(false);
-  const [mensajeExito, setMensajeExito] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [mensajeOk, setMensajeOk] = useState<string | null>(null);
+  const [mensajeError, setMensajeError] = useState<string | null>(null);
 
   useEffect(() => {
     async function cargarCatalogos() {
-      try {
-        setCargandoCatalogos(true);
-        const [dataPacientes, dataLabs] = await Promise.all([
-          listarPacientes(),
-          listarLaboratoriosExternos(),
-        ]);
-        setPacientes((dataPacientes as PacienteOption[]) ?? []);
-        setLaboratorios((dataLabs as LaboratorioOption[]) ?? []);
-      } catch (err: unknown) {
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron cargar pacientes o laboratorios.'
-        );
-      } finally {
-        setCargandoCatalogos(false);
-      }
+      const [{ data: pacData }, { data: labData }] = await Promise.all([
+        supabase
+          .from('pacientes')
+          .select('id, nombres, apellidos, cedula')
+          .order('apellidos', { ascending: true }),
+        supabase
+          .from('laboratorios_externos')
+          .select('id, nombre')
+          .order('nombre', { ascending: true }),
+      ]);
+
+      if (pacData) setPacientes(pacData);
+      if (labData) setLaboratorios(labData);
     }
 
     cargarCatalogos();
   }, []);
 
-  function generarCodigoSugerido() {
-    const sufijo = Math.floor(1000 + Math.random() * 9000);
-    setCodigoOrden(`ORD-${sufijo}`);
+  function handleCambiarTipoSolicitud(nuevoTipo: TipoSolicitud) {
+    setTipoSolicitud(nuevoTipo);
+    if (nuevoTipo === 'particular') {
+      setMedicoSolicitante('');
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setMensajeExito(null);
-    setErrorMsg(null);
+    setMensajeOk(null);
+    setMensajeError(null);
 
-    if (!codigoOrden.trim() || !pacienteId || !tipoMuestra.trim() || !examenesSolicitados.trim()) {
-      setErrorMsg('Completa el código de orden, el paciente, el tipo de muestra y los exámenes.');
+    if (!pacienteId) {
+      setMensajeError('Selecciona un paciente.');
+      return;
+    }
+
+    if (!codigoOrden.trim() || !tipoExamen.trim()) {
+      setMensajeError('Completa el código de orden y el tipo de examen.');
+      return;
+    }
+
+    if (tipoSolicitud === 'orden_medica' && !medicoSolicitante.trim()) {
+      setMensajeError(
+        'Ingresa el nombre del médico solicitante cuando la solicitud tiene orden médica.'
+      );
       return;
     }
 
     try {
       setGuardando(true);
 
-      const ahora = new Date();
-      const labSeleccionado = laboratorios.find((l) => l.id === laboratorioId);
-      const horasSla = labSeleccionado?.tiempo_sla_horas ?? 24;
-      const fechaLimiteSla = new Date(
-        ahora.getTime() + horasSla * 60 * 60 * 1000
-      ).toISOString();
+      const token = generarTokenAcceso();
 
-      const tokenAccesoQr =
-        typeof crypto !== 'undefined' && 'randomUUID' in crypto
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-
-      const ordenCreada = await crearOrden({
-        codigo_orden: codigoOrden.trim(),
+      const payload = {
         paciente_id: pacienteId,
-        laboratorio_externo_id: laboratorioId || undefined,
-        tipo_muestra: tipoMuestra.trim(),
-        examenes_solicitados: examenesSolicitados.trim(),
-        estado,
-        fecha_toma: ahora.toISOString(),
-        fecha_limite_sla: fechaLimiteSla,
-        token_acceso_qr: tokenAccesoQr,
-      });
+        laboratorio_externo_id: laboratorioId || null,
+        codigo_orden: codigoOrden.trim(),
+        tipo_examen: tipoExamen.trim(),
+        tipo_solicitud: tipoSolicitud,
+        medico_solicitante:
+          tipoSolicitud === 'orden_medica' ? medicoSolicitante.trim() : null,
+        observaciones: observaciones.trim() || null,
+        estado: 'toma_muestra',
+        token_acceso_qr: token,
+      };
 
+      const { error } = await supabase.from('ordenes_muestras').insert(payload);
+
+      if (error) {
+        setMensajeError(`No se pudo registrar la orden: ${error.message}`);
+        return;
+      }
+
+      const { data: userData } = await supabase.auth.getUser();
       await registrarBitacora({
-        orden_id: ordenCreada.id,
-        accion: `Creación de orden ${ordenCreada.codigo_orden} (${tipoMuestra.trim()})`,
+        usuario_identificador: userData.user?.email ?? 'personal_laboratorio',
+        rol_usuario: 'personal_laboratorio',
+        accion: `Creó orden ${payload.codigo_orden} (${
+          tipoSolicitud === 'orden_medica'
+            ? `Orden médica: ${payload.medico_solicitante}`
+            : 'Particular'
+        })`,
       });
 
+      setMensajeOk(`Orden ${payload.codigo_orden} registrada correctamente.`);
       setCodigoOrden('');
-      setTipoMuestra('');
-      setExamenesSolicitados('');
-      setEstado('Pendiente');
-      setMensajeExito(`Orden ${ordenCreada.codigo_orden} registrada correctamente.`);
+      setTipoExamen('');
+      setMedicoSolicitante('');
+      setObservaciones('');
+      setTipoSolicitud('particular');
 
       if (onOrdenCreada) {
         onOrdenCreada();
       }
     } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Error al registrar la orden.'
+      setMensajeError(
+        err instanceof Error ? err.message : 'Error inesperado al guardar la orden.'
       );
     } finally {
       setGuardando(false);
@@ -132,138 +153,199 @@ export function OrdenForm({ onOrdenCreada }: OrdenFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
     >
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-900">Nueva Orden de Muestra</h2>
-        <button
-          type="button"
-          onClick={generarCodigoSugerido}
-          className="text-xs font-medium text-sky-700 hover:underline"
-        >
-          Generar código
-        </button>
+      <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+        <FilePlus2 className="h-5 w-5 text-emerald-700" />
+        <h2 className="text-base font-semibold text-slate-900">
+          Nueva solicitud de examen
+        </h2>
       </div>
 
-      {errorMsg && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {errorMsg}
+      {mensajeError && (
+        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{mensajeError}</span>
         </div>
       )}
 
-      {mensajeExito && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{mensajeExito}</span>
+      {mensajeOk && (
+        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{mensajeOk}</span>
+        </div>
+      )}
+
+      {/* Tipo de solicitud: Con orden médica o Particular */}
+      <div>
+        <span className="mb-2 block text-xs font-medium text-slate-700">
+          Tipo de solicitud <span className="text-red-600">*</span>
+        </span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label
+            className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-3 text-sm transition ${
+              tipoSolicitud === 'particular'
+                ? 'border-emerald-600 bg-emerald-50/60 font-medium text-emerald-950'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <input
+              type="radio"
+              name="tipoSolicitud"
+              value="particular"
+              checked={tipoSolicitud === 'particular'}
+              onChange={() => handleCambiarTipoSolicitud('particular')}
+              className="h-4 w-4 accent-emerald-700"
+            />
+            <span>Paciente particular</span>
+          </label>
+
+          <label
+            className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-3 text-sm transition ${
+              tipoSolicitud === 'orden_medica'
+                ? 'border-emerald-600 bg-emerald-50/60 font-medium text-emerald-950'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <input
+              type="radio"
+              name="tipoSolicitud"
+              value="orden_medica"
+              checked={tipoSolicitud === 'orden_medica'}
+              onChange={() => handleCambiarTipoSolicitud('orden_medica')}
+              className="h-4 w-4 accent-emerald-700"
+            />
+            <span>Con orden médica</span>
+          </label>
+        </div>
+      </div>
+
+      {/* Campo condicional: Médico solicitante */}
+      {tipoSolicitud === 'orden_medica' && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3.5">
+          <label
+            htmlFor="medico-solicitante"
+            className="mb-1 block text-xs font-medium text-slate-800"
+          >
+            Médico solicitante <span className="text-red-600">*</span>
+          </label>
+          <input
+            id="medico-solicitante"
+            type="text"
+            value={medicoSolicitante}
+            onChange={(e) => setMedicoSolicitante(e.target.value)}
+            placeholder="Ej. Dr. Carlos Mendoza / Centro de Salud"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+          />
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            Código de orden *
+          <label
+            htmlFor="paciente-orden"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
+            Paciente <span className="text-red-600">*</span>
+          </label>
+          <select
+            id="paciente-orden"
+            value={pacienteId}
+            onChange={(e) => setPacienteId(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+          >
+            <option value="">Selecciona un paciente...</option>
+            {pacientes.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.apellidos} {p.nombres} ({p.cedula})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="lab-orden"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
+            Laboratorio externo (opcional)
+          </label>
+          <select
+            id="lab-orden"
+            value={laboratorioId}
+            onChange={(e) => setLaboratorioId(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+          >
+            <option value="">Procesamiento interno / Ninguno</option>
+            {laboratorios.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor="codigo-orden"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
+            Código de orden <span className="text-red-600">*</span>
           </label>
           <input
+            id="codigo-orden"
             type="text"
             value={codigoOrden}
             onChange={(e) => setCodigoOrden(e.target.value)}
-            placeholder="Ej. ORD-1024"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+            placeholder="Ej. ORD-2026-015"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            Estado inicial
-          </label>
-          <select
-            value={estado}
-            onChange={(e) => setEstado(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+          <label
+            htmlFor="tipo-examen"
+            className="mb-1 block text-xs font-medium text-slate-700"
           >
-            <option value="Pendiente">Pendiente</option>
-            <option value="En proceso">En proceso</option>
-            <option value="Enviada a lab externo">Enviada a lab externo</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            Paciente *
-          </label>
-          <select
-            value={pacienteId}
-            onChange={(e) => setPacienteId(e.target.value)}
-            disabled={cargandoCatalogos}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-          >
-            <option value="">
-              {cargandoCatalogos ? 'Cargando pacientes...' : 'Selecciona un paciente'}
-            </option>
-            {pacientes.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nombres} {p.apellidos} ({p.cedula})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            Laboratorio externo
-          </label>
-          <select
-            value={laboratorioId}
-            onChange={(e) => setLaboratorioId(e.target.value)}
-            disabled={cargandoCatalogos}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-          >
-            <option value="">
-              {cargandoCatalogos ? 'Cargando laboratorios...' : 'Interno / Sin lab externo'}
-            </option>
-            {laboratorios.map((lab) => (
-              <option key={lab.id} value={lab.id}>
-                {lab.nombre} (SLA: {lab.tiempo_sla_horas}h)
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            Tipo de muestra *
+            Tipo de examen <span className="text-red-600">*</span>
           </label>
           <input
+            id="tipo-examen"
             type="text"
-            value={tipoMuestra}
-            onChange={(e) => setTipoMuestra(e.target.value)}
-            placeholder="Ej. Sangre venosa, Orina, Hisopado"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            Exámenes solicitados *
-          </label>
-          <input
-            type="text"
-            value={examenesSolicitados}
-            onChange={(e) => setExamenesSolicitados(e.target.value)}
-            placeholder="Ej. Biometría hemática, Glucosa, Perfil lipídico"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+            value={tipoExamen}
+            onChange={(e) => setTipoExamen(e.target.value)}
+            placeholder="Ej. Biometría hemática, Perfil lipídico"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
           />
         </div>
       </div>
 
-      <div className="flex justify-end pt-2">
+      <div>
+        <label
+          htmlFor="obs-orden"
+          className="mb-1 block text-xs font-medium text-slate-700"
+        >
+          Observaciones (opcional)
+        </label>
+        <textarea
+          id="obs-orden"
+          rows={2}
+          value={observaciones}
+          onChange={(e) => setObservaciones(e.target.value)}
+          placeholder="Indicaciones clínicas o notas de la muestra..."
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+        />
+      </div>
+
+      <div className="flex justify-end pt-1">
         <button
           type="submit"
           disabled={guardando}
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
         >
-          <PlusCircle className="h-4 w-4" />
-          {guardando ? 'Guardando...' : 'Registrar orden'}
+          {guardando ? 'Guardando...' : 'Registrar solicitud'}
         </button>
       </div>
     </form>

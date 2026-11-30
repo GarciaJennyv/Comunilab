@@ -166,8 +166,8 @@ export default function DashboardHomePage() {
             {cargando ? '—' : ordenesCriticas.length}
           </div>
           <p className="mt-3 text-xs text-slate-500">
-            Órdenes activas con $\le 6\text{ h}$ o vencidas
-          </p>
+  Órdenes activas con ≤ 6 h o vencidas
+</p>
         </div>
       </div>
 

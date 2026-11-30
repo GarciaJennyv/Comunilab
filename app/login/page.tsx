@@ -7,6 +7,16 @@ import { supabase } from '@/lib/supabase/client';
 import { registrarBitacora } from '@/services/bitacora.service';
 import { FlaskConical, LogIn, AlertCircle } from 'lucide-react';
 
+const ROLES_AUTORIZADOS = [
+  'admin',
+  'administrador',
+  'bioanalista',
+  'laboratorista',
+  'recepcion',
+  'recepcionista',
+  'personal_laboratorio',
+];
+
 export default function LoginPage() {
   const router = useRouter();
 
@@ -41,22 +51,37 @@ export default function LoginPage() {
         return;
       }
 
-      // Obtener rol desde perfiles si existe
-      const { data: perfil } = await supabase
+      // Verificar que el usuario pertenezca al personal autorizado en perfiles
+      const { data: perfil, error: perfilError } = await supabase
         .from('perfiles')
         .select('rol, nombres, apellidos')
         .eq('id', data.user.id)
         .maybeSingle();
 
+      const rolNormalizado = (perfil?.rol ?? '').trim().toLowerCase();
+      const estaAutorizado =
+        !perfilError &&
+        Boolean(perfil) &&
+        ROLES_AUTORIZADOS.includes(rolNormalizado);
+
+      if (!estaAutorizado) {
+        await supabase.auth.signOut();
+        setErrorMsg(
+          'Acceso denegado: tu cuenta no está registrada como personal autorizado del laboratorio.'
+        );
+        return;
+      }
+
       await registrarBitacora({
         usuario_identificador: data.user.email ?? data.user.id,
-        rol_usuario: perfil?.rol ?? 'personal_laboratorio',
-        accion: `Inicio de sesión exitoso (${perfil ? `${perfil.nombres} ${perfil.apellidos}` : data.user.email})`,
+        rol_usuario: perfil!.rol,
+        accion: `Inicio de sesión autorizado (${perfil!.nombres} ${perfil!.apellidos})`,
       });
 
-      router.push('/dashboard');
+      router.replace('/dashboard');
       router.refresh();
     } catch (err: unknown) {
+      await supabase.auth.signOut();
       setErrorMsg(
         err instanceof Error
           ? err.message
@@ -71,12 +96,12 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-700 text-white">
             <FlaskConical className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900">ComuniLab</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Acceso al sistema de gestión y trazabilidad de laboratorio
+            Acceso exclusivo para personal autorizado del laboratorio
           </p>
         </div>
 
@@ -90,15 +115,15 @@ export default function LoginPage() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              Correo electrónico
+              Correo 
             </label>
             <input
               type="email"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="usuario@comunilab.ec"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+              placeholder="personal@comunilab.ec"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
@@ -112,24 +137,24 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={cargando}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             <LogIn className="h-4 w-4" />
-            {cargando ? 'Ingresando...' : 'Iniciar sesión'}
+            {cargando ? 'Verificando acceso...' : 'Iniciar sesión'}
           </button>
         </form>
 
         <div className="border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
-          ¿Eres paciente y tienes un código de consulta?{' '}
-          <Link href="/" className="font-medium text-slate-800 hover:underline">
-            Ir al inicio
+          ¿Eres paciente?{' '}
+          <Link href="/" className="font-medium text-emerald-700 hover:underline">
+            Consultar resultados de exámenes
           </Link>
         </div>
       </div>
