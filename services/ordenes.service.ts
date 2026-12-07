@@ -19,20 +19,32 @@ export async function listarOrdenes() {
   const { data, error } = await supabase
     .from('ordenes_muestras')
     .select(`
-      *,
+      id,
+      codigo_orden,
+      tipo_muestra,
+      examenes_solicitados,
+      tipo_solicitud,
+      medico_solicitante,
+      estado,
+      fecha_toma,
+      fecha_limite_sla,
+      token_acceso_qr,
       pacientes (
         id,
         cedula,
-        codigo_anonimizado,
         nombres,
-        apellidos,
-        telefono,
-        correo
+        apellidos
       ),
       laboratorios_externos (
         id,
         nombre,
         tiempo_sla_horas
+      ),
+      resultados (
+        id,
+        nombre_archivo,
+        ruta_archivo,
+        fecha_carga
       )
     `)
     .order('fecha_toma', { ascending: false });
@@ -40,6 +52,7 @@ export async function listarOrdenes() {
   if (error) throw error;
   return data;
 }
+
 
 export async function obtenerOrdenPorId(id: string) {
   const { data, error } = await supabase
