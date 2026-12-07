@@ -114,10 +114,29 @@ export async function crearOrden(orden: NuevaOrden) {
   return data;
 }
 
+
+ const ESTADOS_ORDEN_VALIDOS = [
+  'Tomada',
+  'Enviada a Lab',
+  'Resultado Recibido',
+  'Entregado',
+] as const;
+
+export type EstadoOrden = (typeof ESTADOS_ORDEN_VALIDOS)[number];
+
 export async function actualizarEstadoOrden(id: string, estado: string) {
+  const estadoNormalizado =
+    estado === 'Resultado disponible' ? 'Resultado Recibido' : estado.trim();
+
+  if (!ESTADOS_ORDEN_VALIDOS.includes(estadoNormalizado as EstadoOrden)) {
+    throw new Error(
+      `Estado de orden no válido: "${estado}". Permitidos: ${ESTADOS_ORDEN_VALIDOS.join(', ')}`
+    );
+  }
+
   const { data, error } = await supabase
     .from('ordenes_muestras')
-    .update({ estado })
+    .update({ estado: estadoNormalizado })
     .eq('id', id)
     .select()
     .single();

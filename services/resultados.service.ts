@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabase/client';
 
+const BUCKET_RESULTADOS = 'resultados-clinicos';
+
 export async function listarResultadosPorOrden(ordenId: string) {
   const { data, error } = await supabase
     .from('resultados')
@@ -10,14 +12,16 @@ export async function listarResultadosPorOrden(ordenId: string) {
   if (error) throw error;
   return data;
 }
+
 export async function obtenerUrlResultado(rutaArchivo: string) {
   const { data, error } = await supabase.storage
-    .from('resultados-pdf')
+    .from(BUCKET_RESULTADOS)
     .createSignedUrl(rutaArchivo, 60 * 60);
 
   if (error) throw error;
   return data.signedUrl;
 }
+
 export async function subirResultadoOrden(params: {
   ordenId: string;
   archivo: File;
@@ -25,10 +29,11 @@ export async function subirResultadoOrden(params: {
   subidoPor?: string;
 }) {
   const { ordenId, archivo, observaciones, subidoPor } = params;
-  const rutaArchivo = `${ordenId}/${Date.now()}_${archivo.name}`;
+  const nombreLimpio = archivo.name.replace(/\s+/g, '_');
+  const rutaArchivo = `${ordenId}/${Date.now()}_${nombreLimpio}`;
 
   const { error: errorStorage } = await supabase.storage
-    .from('resultados')
+    .from(BUCKET_RESULTADOS)
     .upload(rutaArchivo, archivo);
 
   if (errorStorage) throw errorStorage;
