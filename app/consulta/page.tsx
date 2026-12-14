@@ -159,14 +159,17 @@ export default function ConsultaPage() {
         pacientes: pacienteData,
       });
     } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Ocurrió un error al consultar los resultados.'
-      );
-    } finally {
-      setConfirmando(false);
-    }
+   const mensajeReal =
+     err instanceof Error
+       ? err.message
+       : typeof err === 'object' && err !== null && 'message' in err
+         ? String((err as { message: unknown }).message)
+         : 'Ocurrió un error al consultar los resultados.';
+   setErrorMsg(mensajeReal);
+ } finally {
+   setConfirmando(false);
+ }
+    
   }
 
   async function handleAbrirArchivo(archivo: ResultadoArchivo) {
