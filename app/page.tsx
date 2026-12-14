@@ -136,6 +136,7 @@ export default function HomePage() {
                   Análisis confiables
                 </span>
               </div>
+              
 
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-400/50 bg-sky-900 text-cyan-300">

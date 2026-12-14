@@ -92,7 +92,7 @@ export default function ConsultaPage() {
     setErrorMsg(null);
     setOrden(null);
 
-    if (!unidadMedicaId || !cedula.trim() || !numeroOrden.trim()) {
+    if (!cedula.trim() || !numeroOrden.trim()) {
       setErrorMsg('Completa todos los campos obligatorios marcados con (*).');
       return;
     }
@@ -117,12 +117,12 @@ export default function ConsultaPage() {
           estado,
           fecha_toma,
           token_acceso_qr,
-          pacientes!inner (
+          pacientes (
             nombres,
             apellidos,
             cedula
           ),
-          laboratorios_externos!inner (
+          laboratorios_externos (
             id,
             nombre
           ),
@@ -134,20 +134,30 @@ export default function ConsultaPage() {
           )
         `)
         .eq('codigo_orden', numeroOrden.trim())
-        .eq('laboratorio_externo_id', Number(unidadMedicaId))
-        .eq('pacientes.cedula', cedula.trim())
         .maybeSingle();
 
       if (error) throw error;
 
-      if (!data) {
+      const ordenEncontrada = data as unknown as OrdenConsulta | null;
+      const pacienteData = Array.isArray(ordenEncontrada?.pacientes)
+        ? ordenEncontrada?.pacientes[0]
+        : ordenEncontrada?.pacientes;
+
+      if (
+        !ordenEncontrada ||
+        !pacienteData ||
+        pacienteData.cedula?.trim() !== cedula.trim()
+      ) {
         setErrorMsg(
-          'No se encontraron resultados con la unidad médica, cédula y número de orden ingresados.'
+          'No se encontraron resultados con la cédula y número de orden ingresados.'
         );
         return;
       }
 
-      setOrden(data as unknown as OrdenConsulta);
+      setOrden({
+        ...ordenEncontrada,
+        pacientes: pacienteData,
+      });
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error
@@ -221,10 +231,7 @@ export default function ConsultaPage() {
               Para acceder a los resultados de sus exámenes de laboratorio usted debe:
             </p>
             <ul className="mt-1.5 list-disc space-y-1 pl-6 text-xs text-slate-700 sm:text-sm">
-              <li>
-                Seleccionar la unidad médica / laboratorio en donde se realiza el
-                procesamiento de la muestra
-              </li>
+             
               <li>Digitar su número de cédula</li>
               <li>Digitar su número de orden</li>
               <li>Presionar el botón &ldquo;Confirmar&rdquo;</li>
@@ -236,27 +243,8 @@ export default function ConsultaPage() {
 
           <form onSubmit={handleConfirmar} className="space-y-5">
             <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-12 sm:gap-4">
-              <label
-                htmlFor="unidad-medica"
-                className="text-sm font-medium text-slate-800 sm:col-span-4"
-              >
-                Unidad médica *
-              </label>
-              <div className="sm:col-span-8">
-                <select
-                  id="unidad-medica"
-                  value={unidadMedicaId}
-                  onChange={(e) => setUnidadMedicaId(e.target.value)}
-                  className="w-full border-b border-slate-300 bg-transparent py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none"
-                >
-                  <option value="">Seleccione una unidad médica / lab...</option>
-                  {laboratorios.map((lab) => (
-                    <option key={lab.id} value={lab.id}>
-                      {lab.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
+             
+              
             </div>
 
             <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-12 sm:gap-4">
