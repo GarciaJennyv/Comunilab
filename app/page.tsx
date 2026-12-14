@@ -107,21 +107,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Ilustración clínica derecha */}
-              <div className="flex justify-center lg:col-span-4">
-                <div className="relative flex w-full max-w-xs flex-col items-center rounded-2xl border border-cyan-100 bg-white/80 p-6 text-center shadow-sm backdrop-blur">
-                  <div className="mb-3 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-tr from-sky-900 to-cyan-600 text-white shadow-md">
-                    <Microscope className="h-10 w-10" />
-                  </div>
-                  <p className="text-sm font-bold text-sky-950">
-                    Diagnóstico y Trazabilidad
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Control de muestras, tiempos SLA con laboratorios externos y
-                    entrega digital de resultados.
-                  </p>
-                </div>
-              </div>
+             
             </div>
           </div>
 
@@ -189,7 +175,7 @@ export default function HomePage() {
 
             <div className="flex flex-wrap items-center gap-2.5">
               <a
-                href="https://wa.me/593999999999"
+                href="https://wa.me/593969923222"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-700"
