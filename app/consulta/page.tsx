@@ -1,5 +1,5 @@
 'use client';
-
+import { registrarBitacora } from '@/services/bitacora.service';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
@@ -153,7 +153,16 @@ export default function ConsultaPage() {
         );
         return;
       }
-
+try {
+        await registrarBitacora({
+          orden_id: ordenEncontrada.id,
+          usuario_identificador: cedula.trim(),
+          rol_usuario: 'PACIENTE',
+          accion: 'Consultó resultados de examen',
+        });
+      } catch (bitacoraError) {
+        console.error('Error al registrar en bitácora:', bitacoraError);
+      }
       setOrden({
         ...ordenEncontrada,
         pacientes: pacienteData,
