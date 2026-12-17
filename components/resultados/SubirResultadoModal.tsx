@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { supabase } from '@/lib/supabase/client';
 import { subirResultadoOrden } from '@/services/resultados.service';
 import { actualizarEstadoOrden } from '@/services/ordenes.service';
 import { registrarBitacora } from '@/services/bitacora.service';
@@ -34,7 +35,7 @@ export function SubirResultadoModal({
     setErrorMsg(null);
 
     if (!archivo) {
-      setErrorMsg('Selecciona un archivo PDF o imagen del resultado.');
+      setErrorMsg('Selecciona un archivo para subir el resultado.');
       return;
     }
 
@@ -50,10 +51,18 @@ export function SubirResultadoModal({
         await actualizarEstadoOrden(ordenId, 'Resultado disponible');
       }
 
-      await registrarBitacora({
-        orden_id: ordenId,
-        accion: `Carga de resultado (${archivo.name}) en orden ${codigoOrden}`,
-      });
+      try {
+        const { data: authData } = await supabase.auth.getUser();
+        const usuario = authData?.user?.email || 'comunilab@gmail.com';
+        await registrarBitacora({
+          orden_id: ordenId,
+          usuario_identificador: usuario,
+          rol_usuario: 'ADMIN',
+          accion: `Carga de resultado (${archivo.name}) en orden ${codigoOrden}`,
+        });
+      } catch (bitacoraError) {
+        console.error('Error al registrar en bitácora:', bitacoraError);
+      }
 
       setArchivo(null);
       setObservaciones('');
@@ -93,11 +102,10 @@ export function SubirResultadoModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              Archivo (PDF o imagen) *
+              Archivo del resultado *
             </label>
             <input
               type="file"
-              accept=".pdf,image/*"
               onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
               className="w-full rounded-lg border border-slate-300 p-2 text-xs text-slate-700"
             />

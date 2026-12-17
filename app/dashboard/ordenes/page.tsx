@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { listarOrdenes } from '@/services/ordenes.service';
 import { obtenerUrlResultado } from '@/services/resultados.service';
@@ -54,18 +55,16 @@ export default function OrdenesPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [abriendoId, setAbriendoId] = useState<string | null>(null);
 
-  // Pestaña principal y modo de agrupación
-  const [pestana, setPestana] = useState<'resultados' | 'pedidos'>('resultados');
+  const [pestana, setPestana] = useState<'resultados' | 'pedidos'>('pedidos');
   const [vistaAgrupada, setVistaAgrupada] = useState<'orden' | 'paciente'>('orden');
 
-  // Filtros
   const [busqueda, setBusqueda] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState('');
   const [tipoSolicitudFiltro, setTipoSolicitudFiltro] = useState('');
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
 
-  async function cargarOrdenes() {
+  const cargarOrdenes = useCallback(async () => {
     try {
       setCargando(true);
       setErrorMsg(null);
@@ -78,11 +77,11 @@ export default function OrdenesPage() {
     } finally {
       setCargando(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     cargarOrdenes();
-  }, []);
+  }, [cargarOrdenes]);
 
   function limpiarFiltros() {
     setBusqueda('');
@@ -111,20 +110,15 @@ export default function OrdenesPage() {
   const ordenesFiltradas = useMemo(() => {
     return ordenes.filter((orden) => {
       const tieneResultados = (orden.resultados?.length ?? 0) > 0;
+      const estadoLower = (orden.estado ?? '').toLowerCase();
+      const esResultado =
+        tieneResultados ||
+        estadoLower.includes('resultado') ||
+        estadoLower.includes('entregado') ||
+        estadoLower.includes('validado');
 
-      // Pestaña: "Resultados recibidos" muestra órdenes con resultados o disponibles;
-      // "Pedidos para laboratorio" muestra las que aún están en toma/proceso/enviadas
       if (pestana === 'resultados') {
-        const esResultado =
-          tieneResultados ||
-          (orden.estado ?? '').toLowerCase().includes('resultado') ||
-          (orden.estado ?? '').toLowerCase().includes('entregado') ||
-          (orden.estado ?? '').toLowerCase().includes('validado');
-        if (!esResultado && ordenes.some((o) => (o.resultados?.length ?? 0) > 0)) {
-          // Si ya hay órdenes con resultados, filtramos estrictamente;
-          // si aún no hay archivos subidos, mostramos todas para no ocultar órdenes recién creadas
-          return true;
-        }
+        if (!esResultado) return false;
       } else {
         if (tieneResultados) return false;
       }
@@ -140,12 +134,14 @@ export default function OrdenesPage() {
         return false;
       }
 
-      if (fechaDesde && orden.fecha_toma) {
+      if (fechaDesde) {
+        if (!orden.fecha_toma) return false;
         const diaOrden = orden.fecha_toma.slice(0, 10);
         if (diaOrden < fechaDesde) return false;
       }
 
-      if (fechaHasta && orden.fecha_toma) {
+      if (fechaHasta) {
+        if (!orden.fecha_toma) return false;
         const diaOrden = orden.fecha_toma.slice(0, 10);
         if (diaOrden > fechaHasta) return false;
       }
@@ -177,7 +173,6 @@ export default function OrdenesPage() {
     busqueda,
   ]);
 
-  // Agrupación por paciente cuando se selecciona la vista "Paciente"
   const gruposPorPaciente = useMemo(() => {
     const mapa = new Map<
       string,
@@ -217,7 +212,6 @@ export default function OrdenesPage() {
 
   return (
     <div className="space-y-5 p-6">
-      {/* Encabezado */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
@@ -238,7 +232,6 @@ export default function OrdenesPage() {
         </button>
       </div>
 
-      {/* Pestañas principales */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2">
         <div className="flex items-center gap-2">
           <button
@@ -265,7 +258,6 @@ export default function OrdenesPage() {
           </button>
         </div>
 
-        {/* Alternar vista Orden / Paciente */}
         <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
           <button
             type="button"
@@ -294,7 +286,6 @@ export default function OrdenesPage() {
         </div>
       </div>
 
-      {/* Panel de filtros */}
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <select
@@ -374,7 +365,6 @@ export default function OrdenesPage() {
         </div>
       )}
 
-      {/* Vista por Orden */}
       {vistaAgrupada === 'orden' ? (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
@@ -482,7 +472,6 @@ export default function OrdenesPage() {
           </table>
         </div>
       ) : (
-        /* Vista agrupada por Paciente */
         <div className="space-y-4">
           {cargando ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
