@@ -1,11 +1,11 @@
 'use client';
 
-
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { listarOrdenes } from '@/services/ordenes.service';
 import { obtenerUrlResultado } from '@/services/resultados.service';
 import { SlaBadge } from '@/components/ui/SlaBadge';
+import OrdenQrCard from '@/components/ordenes/OrdenQrCard';
 import {
   Search,
   RefreshCw,
@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Users,
   ListOrdered,
+  QrCode,
 } from 'lucide-react';
 
 interface ResultadoResumen {
@@ -54,6 +55,7 @@ export default function OrdenesPage() {
   const [cargando, setCargando] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [abriendoId, setAbriendoId] = useState<string | null>(null);
+  const [ordenQrModal, setOrdenQrModal] = useState<OrdenItem | null>(null);
 
   const [pestana, setPestana] = useState<'resultados' | 'pedidos'>('pedidos');
   const [vistaAgrupada, setVistaAgrupada] = useState<'orden' | 'paciente'>('orden');
@@ -442,6 +444,17 @@ export default function OrdenesPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          {orden.token_acceso_qr && (
+                            <button
+                              type="button"
+                              onClick={() => setOrdenQrModal(orden)}
+                              title="Ver código QR de consulta"
+                              className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-900 hover:bg-sky-100"
+                            >
+                              <QrCode className="h-3.5 w-3.5 text-cyan-700" />
+                              QR
+                            </button>
+                          )}
                           {totalArchivos > 0 && (
                             <button
                               type="button"
@@ -530,6 +543,17 @@ export default function OrdenesPage() {
                         </td>
                         <td className="px-4 py-2.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            {orden.token_acceso_qr && (
+                              <button
+                                type="button"
+                                onClick={() => setOrdenQrModal(orden)}
+                                title="Ver código QR de consulta"
+                                className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-900 hover:bg-sky-100"
+                              >
+                                <QrCode className="h-3.5 w-3.5 text-cyan-700" />
+                                QR
+                              </button>
+                            )}
                             {(orden.resultados?.length ?? 0) > 0 && (
                               <button
                                 type="button"
@@ -556,6 +580,30 @@ export default function OrdenesPage() {
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {ordenQrModal && ordenQrModal.token_acceso_qr && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setOrdenQrModal(null)}
+        >
+          <div
+            className="w-full max-w-xs space-y-3 rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <OrdenQrCard
+              codigoOrden={ordenQrModal.codigo_orden}
+              tokenAccesoQr={ordenQrModal.token_acceso_qr}
+            />
+            <button
+              type="button"
+              onClick={() => setOrdenQrModal(null)}
+              className="w-full rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              Cerrar
+            </button>
+          </div>
         </div>
       )}
     </div>

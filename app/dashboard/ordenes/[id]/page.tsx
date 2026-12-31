@@ -7,7 +7,8 @@ import { obtenerOrdenPorId, actualizarEstadoOrden } from '@/services/ordenes.ser
 import { obtenerUrlResultado } from '@/services/resultados.service';
 import { SlaBadge } from '@/components/ui/SlaBadge';
 import { SubirResultadoModal } from '@/components/resultados/SubirResultadoModal';
-import { ArrowLeft, FileText, Download, Upload } from 'lucide-react';
+import OrdenQrCard from '@/components/ordenes/OrdenQrCard';
+import { ArrowLeft, FileText, Download, Upload, Printer } from 'lucide-react';
 
 interface ResultadoItem {
   id: string;
@@ -121,12 +122,12 @@ export default function OrdenDetallePage() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6 print:space-y-4 print:p-0">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <Link
             href="/dashboard/ordenes"
-            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 print:hidden"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Volver a órdenes
@@ -142,7 +143,7 @@ export default function OrdenDetallePage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           <select
             value={orden.estado ?? 'Pendiente'}
             onChange={(e) => handleCambioEstado(e.target.value)}
@@ -157,6 +158,15 @@ export default function OrdenDetallePage() {
 
           <button
             type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+          >
+            <Printer className="h-4 w-4" />
+            Imprimir
+          </button>
+
+          <button
+            type="button"
             onClick={() => setModalAbierto(true)}
             className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
           >
@@ -166,8 +176,8 @@ export default function OrdenDetallePage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm print:shadow-none">
           <h2 className="text-sm font-semibold uppercase text-slate-500">
             Datos del Paciente
           </h2>
@@ -185,19 +195,19 @@ export default function OrdenDetallePage() {
           </p>
         </div>
 
-        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm print:shadow-none">
           <h2 className="text-sm font-semibold uppercase text-slate-500">
             Muestra y Laboratorio
           </h2>
           <p className="text-sm text-slate-700">
-  <strong>Tipo de solicitud:</strong>{' '}
-  {orden.tipo_solicitud === 'orden_medica' ? 'Orden médica' : 'Particular'}
-</p>
-{orden.tipo_solicitud === 'orden_medica' && orden.medico_solicitante && (
-  <p className="text-sm text-slate-700">
-    <strong>Médico solicitante:</strong> {orden.medico_solicitante}
-  </p>
-)}
+            <strong>Tipo de solicitud:</strong>{' '}
+            {orden.tipo_solicitud === 'orden_medica' ? 'Orden médica' : 'Particular'}
+          </p>
+          {orden.tipo_solicitud === 'orden_medica' && orden.medico_solicitante && (
+            <p className="text-sm text-slate-700">
+              <strong>Médico solicitante:</strong> {orden.medico_solicitante}
+            </p>
+          )}
           <p className="text-sm text-slate-700">
             <strong>Tipo de muestra:</strong> {orden.tipo_muestra}
           </p>
@@ -216,7 +226,17 @@ export default function OrdenDetallePage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      {/* Tarjeta con código QR para el paciente (visible en pantalla y al imprimir) */}
+      {orden.token_acceso_qr && (
+        <div className="flex justify-center md:justify-start">
+          <OrdenQrCard
+            codigoOrden={orden.codigo_orden}
+            tokenAccesoQr={orden.token_acceso_qr}
+          />
+        </div>
+      )}
+
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm print:shadow-none">
         <h2 className="mb-4 text-lg font-semibold text-slate-900">
           Resultados cargados ({orden.resultados?.length ?? 0})
         </h2>
@@ -253,7 +273,7 @@ export default function OrdenDetallePage() {
                   type="button"
                   onClick={() => handleDescargar(res)}
                   disabled={descargandoId === res.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 print:hidden"
                 >
                   <Download className="h-3.5 w-3.5" />
                   {descargandoId === res.id ? 'Abriendo...' : 'Ver / Descargar'}
