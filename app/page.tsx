@@ -55,62 +55,74 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Banner Hero inspirado en BioNova */}
+      {/* Banner Hero */}
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         <section className="overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-md">
-          <div className="relative bg-gradient-to-r from-sky-100 via-cyan-50 to-sky-100 px-6 py-10 sm:px-12 sm:py-14">
-            {/* Etiqueta secundaria tipo Nova Kid */}
-            <div className="mb-6 flex justify-end">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-white/90 px-3.5 py-1 text-xs font-bold text-sky-900 shadow-sm">
-                <HeartHandshake className="h-4 w-4 text-cyan-600" />
-                Atención Familiar y Pediátrica
-              </span>
-            </div>
+          <div className="relative overflow-hidden px-6 py-10 sm:px-12 sm:py-14">
+            {/* Imagen de fondo */}
 
-            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-              <div className="flex flex-col items-center text-center lg:col-span-8 lg:items-start lg:text-left">
-                <div className="mb-4 flex items-center gap-4">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-cyan-500 bg-white text-sky-900 shadow-sm">
-                    <Dna className="h-9 w-9 text-cyan-600" />
-                  </div>
-                  <div>
-                    <h1 className="text-3xl font-extrabold tracking-tight text-sky-950 sm:text-5xl">
-                      ComuniLab
-                    </h1>
-                    <p className="mt-1 text-xs font-bold uppercase tracking-[0.25em] text-sky-800 sm:text-sm">
-                      — Laboratorio Clínico —
-                    </p>
-                  </div>
-                </div>
+            <div className="pointer-events-none absolute inset-0 z-0">
+  <img
+    src="/laboratorio.jpg"
+    alt="Laboratorio clínico ComuniLab"
+    className="h-full w-full object-cover object-center opacity-85"
+  />
+</div>
+  {/* Velo suave para mantener legible el texto */}
+  <div
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-white/75 via-white/65 to-white/75"
+  />
 
-                <p className="max-w-xl text-base text-slate-700 sm:text-lg">
-                  Resultados confiables, rápidos y accesibles para ti y tu familia.
-                  Gestión integral de muestras clínicas y consulta digital segura.
-                </p>
+  {/* Contenido exacto de ese recuadro */}
+  <div className="relative z-20">
+    <div className="mb-6 flex justify-end">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-white/95 px-3.5 py-1 text-xs font-bold text-sky-900 shadow-sm">
+        <HeartHandshake className="h-4 w-4 text-cyan-600" />
+        Atención Familiar y Pediátrica
+      </span>
+    </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-                  <Link
-                    href="/login"
-                    className="inline-flex items-center gap-2 rounded-xl bg-sky-900 px-5 py-3 text-sm font-semibold text-white shadow transition hover:bg-sky-800"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    Ingresar al Sistema
-                  </Link>
+    <div className="flex flex-col items-center text-center">
+      <div className="mb-4 flex items-center gap-4">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-cyan-500 bg-white/95 text-sky-900 shadow-sm">
+          <Dna className="h-9 w-9 text-cyan-600" />
+        </div>
+        <div className="text-left">
+          <h1 className="text-3xl font-extrabold tracking-tight text-sky-950 sm:text-5xl">
+            ComuniLab
+          </h1>
+          <p className="mt-1 text-xs font-bold uppercase tracking-[0.25em] text-sky-800 sm:text-sm">
+            — Laboratorio Clínico —
+          </p>
+        </div>
+      </div>
 
-                  <Link
-                    href="/consulta"
-                    className="inline-flex items-center gap-2 rounded-xl border border-sky-300 bg-white px-5 py-3 text-sm font-semibold text-sky-900 shadow-sm transition hover:bg-sky-50"
-                  >
-                    <QrCode className="h-4 w-4 text-cyan-600" />
-                    Ver mis Exámenes (QR)
-                  </Link>
-                </div>
-              </div>
+      <p className="max-w-2xl text-base font-medium text-slate-800 sm:text-lg">
+        Resultados confiables, rápidos y accesibles para ti y tu familia.
+        Gestión integral de muestras clínicas y consulta digital segura.
+      </p>
 
-             
-            </div>
-          </div>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <Link
+          href="/login"
+          className="inline-flex items-center gap-2 rounded-xl bg-sky-900 px-5 py-3 text-sm font-semibold text-white shadow transition hover:bg-sky-800"
+        >
+          <LogIn className="h-4 w-4" />
+          Ingresar al Sistema
+        </Link>
 
+        <Link
+          href="/consulta"
+          className="inline-flex items-center gap-2 rounded-xl border border-sky-300 bg-white/95 px-5 py-3 text-sm font-semibold text-sky-900 shadow-sm transition hover:bg-sky-50"
+        >
+          <QrCode className="h-4 w-4 text-cyan-600" />
+          Ver mis Exámenes (QR)
+        </Link>
+      </div>
+    </div>
+  </div>
+</div>
           {/* Franja azul oscuro con los 4 pilares de confianza */}
           <div className="bg-sky-950 px-6 py-5 text-white sm:px-10">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -122,7 +134,6 @@ export default function HomePage() {
                   Análisis confiables
                 </span>
               </div>
-              
 
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-400/50 bg-sky-900 text-cyan-300">
